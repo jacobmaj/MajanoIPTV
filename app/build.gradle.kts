@@ -2,7 +2,13 @@ plugins { id("com.android.application"); id("org.jetbrains.kotlin.android"); id(
 android {
     namespace = "com.majano.iptv"
     compileSdk = 35
-    defaultConfig { applicationId = "com.majano.iptv"; minSdk = 23; targetSdk = 34; versionCode = 1; versionName = "2.0" }
+    defaultConfig { applicationId = "com.majano.iptv"; minSdk = 23; targetSdk = 34; versionCode = 4; versionName = "2.3" }
+    signingConfigs {
+        // Firma fija: así cada APK nuevo se instala encima del anterior sin borrar datos
+        getByName("debug") {
+            storeFile = file("majano-debug.keystore"); storePassword = "majano123"; keyAlias = "majano"; keyPassword = "majano123"
+        }
+    }
     buildFeatures { compose = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }

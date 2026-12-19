@@ -52,6 +52,16 @@ class Api(url: String, val u: String, val p: String, private val dir: File) {
         if (force) { mem.clear(); all = null; dir.listFiles()?.forEach { it.delete() } }
         return mem.getOrPut(kind) { if (m3u) m3uCat(kind) else cats(kind) to items(kind) }
     }
+    // Descarga el catálogo fresco del proveedor y devuelve lo que NO estaba antes (por tipo: live / movie / series)
+    fun checkUpdates(): Map<String, List<Item>> {
+        val kinds = listOf("live", "movie", "series")
+        val before = kinds.associateWith { k -> runCatching { catalog(k).second.map { it.id }.toHashSet() }.getOrNull() }
+        catalog(kinds[0], true)   // borra la caché y vuelve a descargar
+        return kinds.associateWith { k ->
+            val old = before[k]
+            if (old == null) emptyList() else catalog(k).second.filter { it.id !in old }
+        }
+    }
     fun adultIds(kind: String): Set<String> = mem[kind]?.first?.filter { ADULT.containsMatchIn(it.value) }?.keys ?: emptySet()
 
     private fun cats(kind: String): Map<String, String> {

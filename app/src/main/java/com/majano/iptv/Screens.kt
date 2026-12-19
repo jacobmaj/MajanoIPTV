@@ -111,6 +111,10 @@ fun Home(st: Store, a: Api, profiles: List<Profile>, act: Int, open: (String) ->
     var flow by remember { mutableStateOf(0) }   // 1 PIN para desactivar, 2 PIN actual, 3 nuevo PIN
     var newUser by remember { mutableStateOf(false) }
     var delUser by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    var checking by remember { mutableStateOf(false) }
+    var news by remember { mutableStateOf<Map<String, List<Item>>?>(null) }
+    var updErr by remember { mutableStateOf("") }
     LaunchedEffect(Unit) { runCatching { fr.requestFocus() } }
     val expL = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { u ->
         if (u != null) runCatching { ctx.contentResolver.openOutputStream(u)?.use { it.write(st.export().toByteArray()) } }
@@ -129,6 +133,15 @@ fun Home(st: Store, a: Api, profiles: List<Profile>, act: Int, open: (String) ->
             }
         }
     }
+    news?.let { n ->
+        val total = n.values.sumOf { it.size }
+        val nombres = mapOf("live" to "canales", "movie" to "películas", "series" to "series")
+        val lines = n.filter { it.value.isNotEmpty() }.map { (k, v) ->
+            "${v.size} ${nombres[k]}: " + v.take(5).joinToString(", ") { it.name } + if (v.size > 5) "…" else ""
+        }.ifEmpty { listOf("Tu lista ya tiene todo lo que ofrece el proveedor.") }
+        InfoDialog(if (total == 0) "Todo al día" else "Novedades: $total nuevos", lines) { news = null; imported() }
+    }
+    if (updErr.isNotEmpty()) InfoDialog("No se pudo actualizar", listOf(updErr)) { updErr = "" }
     if (newUser) TextDialog("Nombre del nuevo usuario", "", { newUser = false }) { n -> if (n.isNotBlank()) { st.addUser(n.trim()); imported() } }
     if (delUser) ActionDialog("¿Borrar a ${st.userName()} y todos sus datos?", listOf(act("Sí, borrar") { st.removeUser(); imported() })) { delUser = false }
     Column(Modifier.fillMaxSize().background(Ui.bg).verticalScroll(rememberScrollState()).padding(if (compact) 16.dp else 32.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -137,6 +150,16 @@ fun Home(st: Store, a: Api, profiles: List<Profile>, act: Int, open: (String) ->
             Column(Modifier.weight(1f)) {
                 Text("MAJANO", fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = Ui.acc)
                 Text((profiles.getOrNull(act)?.name ?: "") + "  ·  " + st.userName(), fontSize = 13.sp, color = Ui.dim, maxLines = 1)
+            }
+            Chip(if (checking) "Buscando…" else "Actualizar") {
+                if (!checking) {
+                    checking = true
+                    scope.launch {
+                        val r = withContext(Dispatchers.IO) { runCatching { a.checkUpdates() } }
+                        checking = false
+                        r.onSuccess { news = it }.onFailure { updErr = it.message ?: "Error de conexión con el proveedor" }
+                    }
+                }
             }
             PrimaryBtn("Buscar", onClick = search)
         }
@@ -196,7 +219,7 @@ fun SearchScreen(api: Api, st: Store, back: () -> Unit, pick: (Item) -> Unit) {
     val res = remember(all, q) {
         val src = all
         if (src == null || q.length < 2) emptyList()
-        else src.filter { it.name.contains(q, true) && !(st.parental && (ADULT.containsMatchIn(it.name) || it.cat in api.adultIds(it.kind))) }.take(120)
+        else src.filter { it.name.contains(q, true) && !(st.parental && (ADULT.containsMatchIn(it.name) || it.cat in api.adultIds(it.kind))) }.take(500)
     }
     Column(Modifier.fillMaxSize().background(Ui.bg).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {

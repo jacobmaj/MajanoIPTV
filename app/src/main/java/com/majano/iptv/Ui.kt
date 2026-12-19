@@ -13,6 +13,9 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
@@ -30,6 +33,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -90,16 +94,34 @@ fun PrimaryBtn(label: String, m: Modifier = Modifier, onClick: () -> Unit) {
 }
 
 @Composable
-fun ActionDialog(title: String, actions: List<Pair<String, () -> Unit>>, close: () -> Unit) {
+fun ActionDialog(title: String, actions: List<Pair<String, () -> Unit>>, start: Int = 0, close: () -> Unit) {
+    val fr = remember { FocusRequester() }
+    val idx = start.coerceIn(0, maxOf(actions.lastIndex, 0))
+    val ls = rememberLazyListState(initialFirstVisibleItemIndex = idx)
+    val maxH = (LocalConfiguration.current.screenHeightDp * 0.9f).dp   // en TV la lista larga se desplaza y nunca queda cortada
+    Dialog(onDismissRequest = close) {
+        LaunchedEffect(Unit) { delay(120); runCatching { fr.requestFocus() } }
+        Column(Modifier.clip(RoundedCornerShape(20.dp)).background(Ui.s1).padding(22.dp).widthIn(min = 280.dp).heightIn(max = maxH), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(title, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            LazyColumn(Modifier.weight(1f, fill = false), state = ls, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                itemsIndexed(actions) { i, a ->
+                    Chip(a.first, m = Modifier.fillMaxWidth().then(if (i == idx) Modifier.focusRequester(fr) else Modifier)) { close(); a.second() }
+                }
+            }
+            Chip("Cancelar", m = Modifier.fillMaxWidth(), onClick = close)
+        }
+    }
+}
+
+@Composable
+fun InfoDialog(title: String, lines: List<String>, close: () -> Unit) {
     val fr = remember { FocusRequester() }
     Dialog(onDismissRequest = close) {
         LaunchedEffect(Unit) { delay(80); runCatching { fr.requestFocus() } }
         Column(Modifier.clip(RoundedCornerShape(20.dp)).background(Ui.s1).padding(22.dp).widthIn(min = 280.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(title, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            actions.forEachIndexed { i, a ->
-                Chip(a.first, m = Modifier.fillMaxWidth().then(if (i == 0) Modifier.focusRequester(fr) else Modifier)) { close(); a.second() }
-            }
-            Chip("Cancelar", m = Modifier.fillMaxWidth(), onClick = close)
+            Text(title, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            lines.forEach { Text(it, fontSize = 14.sp, color = Ui.dim, maxLines = 4, overflow = TextOverflow.Ellipsis) }
+            PrimaryBtn("Aceptar", Modifier.fillMaxWidth().focusRequester(fr), onClick = close)
         }
     }
 }

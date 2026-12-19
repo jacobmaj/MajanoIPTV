@@ -439,7 +439,7 @@ fun SeriesPane(b: BCtx, x: Item, epFr: FocusRequester, play: (List<PI>, Int) -> 
             }
         }
     }
-    if (seasonDlg) ActionDialog("Elegir temporada", seasons.map { n -> act((if (n == cur) "● " else "") + "Temporada $n") { bs.season = n } }) { seasonDlg = false }
+    if (seasonDlg) ActionDialog("Elegir temporada", seasons.map { n -> act((if (n == cur) "● " else "") + "Temporada $n") { bs.season = n } }, seasons.indexOf(cur)) { seasonDlg = false }
     epMenu?.let { e ->
         val k = "ep:${e.id}"
         ActionDialog("T${e.season}E${e.num}  ${e.title}", listOf(
